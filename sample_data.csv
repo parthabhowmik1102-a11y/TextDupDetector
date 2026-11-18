@@ -1,0 +1,37 @@
+text,category,status,deadline,value,critical_limit
+Review weekly project notes,Planning,Active,,18,60
+Prepare monthly status update,Reporting,Active,,42,50
+Archive completed task records,Operations,Reviewed,,12,
+Check duplicate contact entries,Data Quality,Active,,21,40
+Organize research references,Research,Active,,33,60
+Send meeting agenda,Communication,Active,,9,30
+Review weekly project notes,Planning,Active,,18,60
+Update team task board,Operations,Active,,24,60
+Back up shared project files,Operations,Reviewed,,15,
+Draft onboarding checklist,Documentation,Active,,37,60
+Confirm supplier delivery date,Procurement,Active,,29,45
+Prepare monthly status update,Reporting,Active,,42,50
+Clean imported spreadsheet rows,Data Quality,Active,,16,40
+Summarize customer feedback,Research,Reviewed,,44,
+Schedule project review,Planning,Active,,11,30
+Publish release notes,Communication,Active,,31,60
+Check duplicate contact entries,Data Quality,Active,,21,40
+Review access permissions,Operations,Active,,20,45
+Create quarterly goals,Planning,Active,,28,60
+Reconcile inventory list,Data Quality,Reviewed,,14,
+Send meeting agenda,Communication,Active,,9,30
+Update training materials,Documentation,Active,,39,65
+Prepare survey questions,Research,Active,,26,50
+Confirm supplier delivery date,Procurement,Active,,29,45
+Check overdue action items,Planning,Active,,22,40
+Format weekly report,Reporting,Active,,17,35
+Review customer feedback,Research,Active,,34,55
+Organize research references,Research,Active,,33,60
+Test backup restoration,Operations,Reviewed,,25,
+Update project timeline,Planning,Active,,41,60
+Import legacy contact list,Data Quality,Active,,19,45
+Draft onboarding checklist,Documentation,Active,,37,60
+Prepare release checklist,Documentation,Active,,23,50
+Measure application response time,Performance,Active,,62,55
+Review weekly project notes,Planning,Active,,18,60
+Resolve historical data mismatch,Data Quality,Active,,999,120
