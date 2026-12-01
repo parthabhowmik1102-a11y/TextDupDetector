@@ -6,6 +6,7 @@ import json
 import math
 import io
 import shutil
+import re
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -15,10 +16,13 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 DATA_FILE = DATA_DIR / "entries.json"
+ANALYSIS_FILE = DATA_DIR / "analyses.json"
 AUDIT_FILE = DATA_DIR / "audit.log"
 REPORT_DIR = ROOT / "reports"
 STATUSES = ("Active", "Reviewed", "Archived")
 CSV_FIELDS = ("id", "text", "category", "status", "created_at", "deadline", "value", "critical_limit")
+WORD_PATTERN = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
+SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|[\r\n]+")
 
 
 def load_entries() -> list[dict]:
@@ -56,6 +60,77 @@ def save_entries(entries: list[dict]) -> None:
     temporary = DATA_FILE.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(DATA_FILE)
+
+
+def load_analyses() -> list[dict]:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not ANALYSIS_FILE.exists():
+        save_analyses([])
+        return []
+    try:
+        payload = json.loads(ANALYSIS_FILE.read_text(encoding="utf-8"))
+        if not isinstance(payload, list) or any(not isinstance(item, dict) for item in payload):
+            raise ValueError("Analysis history must be a list of records.")
+        return payload
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+        backup = ANALYSIS_FILE.with_name(f"analyses-corrupt-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json.bak")
+        shutil.copy2(ANALYSIS_FILE, backup)
+        save_analyses([])
+        log_action("RECOVERY", f"Analysis history backed up to {backup.name}")
+        return []
+
+
+def save_analyses(analyses: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = ANALYSIS_FILE.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(analyses, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(ANALYSIS_FILE)
+
+
+def analyse_text(text: str, title: str = "Untitled analysis") -> dict:
+    """Count repeated sentence units and words, retaining readable context."""
+    sentences = [part.strip() for part in SENTENCE_SPLIT.split(text) if part.strip()]
+    word_matches = list(WORD_PATTERN.finditer(text))
+    words = [match.group(0).casefold() for match in word_matches]
+
+    sentence_groups: dict[str, dict] = {}
+    for sentence in sentences:
+        key = " ".join(token.casefold() for token in WORD_PATTERN.findall(sentence))
+        if not key:
+            continue
+        group = sentence_groups.setdefault(key, {"sentence": sentence, "count": 0})
+        group["count"] += 1
+    repeated_sentences = [group for group in sentence_groups.values() if group["count"] > 1]
+    repeated_sentences.sort(key=lambda group: (-group["count"], group["sentence"].casefold()))
+
+    word_counts = Counter(words)
+    repeated_words = []
+    for word, count in sorted(word_counts.items(), key=lambda item: (-item[1], item[0])):
+        if count < 2:
+            continue
+        contexts = []
+        for sentence in sentences:
+            if word in {token.casefold() for token in WORD_PATTERN.findall(sentence)} and sentence not in contexts:
+                contexts.append(sentence)
+        repeated_words.append({"word": word, "count": count, "extra_repetitions": count - 1, "contexts": contexts[:8]})
+
+    return {
+        "id": uuid4().hex[:12],
+        "title": title.strip() or "Untitled analysis",
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "text": text,
+        "character_count": len(text),
+        "word_count": len(words),
+        "sentence_count": len(sentences),
+        "repeated_word_count": len(repeated_words),
+        "repeated_word_occurrences": sum(item["count"] for item in repeated_words),
+        "word_extra_repetitions": sum(item["extra_repetitions"] for item in repeated_words),
+        "repeated_sentence_count": len(repeated_sentences),
+        "repeated_sentence_occurrences": sum(item["count"] for item in repeated_sentences),
+        "sentence_extra_repetitions": sum(item["count"] - 1 for item in repeated_sentences),
+        "repeated_sentences": repeated_sentences,
+        "repeated_words": repeated_words,
+    }
 
 
 def log_action(action: str, detail: str = "") -> None:

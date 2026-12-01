@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 data/entries.json
+data/analyses.json
 data/audit.log
 data/entries-corrupt-*.json.bak
+data/analyses-corrupt-*.json.bak
 reports/latest_import_errors.txt

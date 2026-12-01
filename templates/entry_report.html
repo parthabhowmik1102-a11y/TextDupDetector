@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Record Report · Textwise</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-icon">T</span><span>textwise<span class="brand-dot">.</span></span></a>
+    <nav class="main-nav" aria-label="Main sections">
+      <a class="nav-link active" href="{{ url_for('index', section='dashboard') }}">Dashboard</a>
+      <a class="nav-link" href="{{ url_for('index', section='workbench') }}">Workbench</a>
+      <a class="nav-link" href="{{ url_for('index', section='completed') }}">Completed list</a>
+    </nav>
+    <span class="local-chip"><span></span> Stored locally</span>
+  </header>
+  <main class="page-content">
+    <section class="page-heading"><div><p class="eyebrow">SAVED REFERENCE RECORDS</p><h1>Record report</h1><p class="page-subtitle">Details and exact duplicate matches for this saved record.</p></div><a class="button button-secondary" href="{{ url_for('index', section='dashboard') }}#saved-records">← Back to saved records</a></section>
+    <section class="panel record-report">
+      <div class="report-topline"><div><div class="record-tags"><span class="tag category">{{ entry.category }}</span><span class="tag status">{{ entry.status }}</span></div><h2>Reference record</h2></div><span class="report-id">ID {{ entry.id }}</span></div>
+      <div class="report-text">{{ entry.text }}</div>
+      <div class="report-facts"><div><span>Added</span><strong>{{ entry.created_at[:10] if entry.created_at else 'Not recorded' }}</strong></div><div><span>Category</span><strong>{{ entry.category or 'General' }}</strong></div><div><span>Status</span><strong>{{ entry.status or 'Active' }}</strong></div>{% if entry.deadline %}<div><span>Deadline</span><strong>{{ entry.deadline }}</strong></div>{% endif %}{% if entry.value is not none %}<div><span>Numeric value</span><strong>{{ entry.value }}</strong></div>{% endif %}{% if entry.critical_limit is not none %}<div><span>Critical limit</span><strong>{{ entry.critical_limit }}</strong></div>{% endif %}</div>
+    </section>
+    <section class="panel report-matches">
+      <div class="section-head"><div><p class="eyebrow">DUPLICATE CHECK</p><h2>{% if matches %}{{ matches|length }} other exact match{{ '' if matches|length == 1 else 'es' }}{% else %}No exact matches{% endif %}</h2></div><span class="match-count">{{ matches|length + 1 }} record{{ '' if matches|length == 0 else 's' }} in this text group</span></div>
+      {% if matches %}<div class="match-list">{% for match in matches %}<article class="match-row"><span class="match-symbol">⧉</span><div><strong>{{ match.category }} · {{ match.status }}</strong><small>{{ match.created_at[:10] if match.created_at else 'Date not recorded' }} · {{ match.id }}</small></div><a class="button button-small" href="{{ url_for('entry_report', entry_id=match.id) }}">View report</a></article>{% endfor %}</div>{% else %}<p class="report-note">No other saved record has identical text.</p>{% endif %}
+    </section>
+    {% if warnings %}<section class="panel report-warnings"><p class="eyebrow">WARNINGS</p><h2>Needs attention</h2>{% for warning in warnings %}<div class="report-warning"><strong>{{ warning.kind }}</strong><span>{{ warning.detail }}</span></div>{% endfor %}</section>{% endif %}
+    <section class="report-footer-actions"><a class="button button-secondary" href="{{ url_for('index', section='dashboard') }}#saved-records">Back to saved reference records</a><div><a class="text-link" href="{{ url_for('export_markdown') }}">Summary .md</a><span>·</span><a class="text-link" href="{{ url_for('export_text') }}">Audit .txt</a><span>·</span><a class="text-link" href="{{ url_for('export_csv') }}">Export CSV</a></div></section>
+  </main>
+  <footer class="app-footer"><span>TEXTWISE</span><span>Reference record report</span><span>Local workspace</span></footer>
+</div>
+</body>
+</html>

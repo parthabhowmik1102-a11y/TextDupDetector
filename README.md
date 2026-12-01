@@ -1,6 +1,6 @@
 # Duplicate Text Finder
 
-Textwise is a local Python application with **both** a menu-driven terminal interface (as required by the SRS) and a browser interface. It finds exact text duplicates, validates input, stores data locally, searches and filters records, builds summaries, and supports import/export.
+Textwise is a local Python application with a menu-driven terminal interface and a browser interface. The browser app has three sections: Dashboard, Workbench, and Completed List. The Workbench analyzes pasted text or UTF-8 `.txt` files, counting repeated words and repeated sentences, their total appearances and extra repetitions, and sentence context for repeated words.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ If PowerShell blocks activation, either use a Command Prompt terminal and run `.
 python cli.py
 ```
 
-The numbered menu supports adding entries, searching and paginating results, summaries and warnings, CSV/JSON import, Markdown/text/CSV reports, status updates, and loading the 36-record demo dataset. Enter `0` to exit. Your records are stored in `data/entries.json` and survive restarts.
+The numbered menu supports adding entries, searching and paginating results, summaries and warnings, CSV/JSON import, Markdown/text/CSV reports, status updates, and loading the 36-record demo dataset. Enter `0` to exit. Reference records are stored in `data/entries.json`; browser text analyses are stored in `data/analyses.json`. On the Dashboard, each saved reference record has a **View report** link for its details, duplicate matches, and warnings.
 
 ## Run the browser application
 
@@ -37,19 +37,20 @@ In a second VS Code terminal, run:
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Keep that terminal running while you use the site. Press **Ctrl+C** to stop the server.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Use the top navigation to switch between Dashboard, Workbench, and Completed List. Paste text or upload a UTF-8 `.txt` file in Workbench; the results are saved automatically. Keep that terminal running while you use the site. Press **Ctrl+C** to stop the server.
 
 ## Demo and validation walkthrough
 
-1. Start either interface and choose **Load 36-record demo dataset** (menu option 7 or the browser button). It preserves existing records and won’t add the same demo IDs twice.
-2. Add a blank record to see required-field validation, then add a valid entry with a past deadline to see the overdue warning.
-3. Use the search and category/status filters, then review duplicate markers and the summary metrics.
-4. Import a CSV with the required `text` header. Invalid rows are skipped and details are written to `reports/latest_import_errors.txt`.
-5. Export the Markdown summary, plain-text audit report, and CSV report.
-6. Stop and restart the app to confirm entries remain saved.
+1. Open Workbench, paste a paragraph containing a repeated sentence and repeated words, or upload a UTF-8 `.txt` file.
+2. Select **Analyze repetitions** to see repeated sentence groups, repeated words, occurrence totals, extra repetitions, and sentence context.
+3. Open **Completed List** to revisit or remove saved analyses; the Dashboard shows recent analyses and totals.
+4. Open the Dashboard's **Record data, imports, and reports** panel to import CSV/JSON records, load the 36-record demo dataset, or export CSV, Markdown, and text reports.
+5. Stop and restart the app to confirm analyses remain in `data/analyses.json`.
 
 ## Data fields and warning rules
 
-Each entry has text, category, status, creation time, and optional deadline, numeric value, and critical upper limit. Duplicate matching is exact (case and whitespace sensitive). A deadline earlier than today warns unless the entry is Reviewed or Archived. A value above its own critical limit warns. Numeric anomalies use the 1.5×IQR rule once there are at least four numeric values. The summary includes averages, status/category counts, duplicate totals, and a comparison of the latest seven days with the previous seven days.
+Repeated word matching ignores capitalization. A word is repeated when it appears more than once; the extra repetition count is total appearances minus one. Sentence matching ignores case and punctuation, and the report shows both repeated sentence groups and extra occurrences. Each repeated word includes the sentences where it appears.
+
+Reference records have text, category, status, creation time, and optional deadline, numeric value, and critical upper limit. Duplicate matching is exact (case and whitespace sensitive). A deadline earlier than today warns unless the entry is Reviewed or Archived. A value above its own critical limit warns. Numeric anomalies use the 1.5×IQR rule once there are at least four numeric values. The summary includes averages, status/category counts, duplicate totals, and a comparison of the latest seven days with the previous seven days.
 
 CSV imports require a `text` column. Supported optional columns are `id`, `category`, `status`, `created_at`, `deadline`, `value`, and `critical_limit`; malformed rows get line-specific errors. JSON import accepts a list of entry objects using those fields. `data/entries.json` is the persistent store, and `data/audit.log` records changes. If the JSON store is corrupt, the app preserves a timestamped backup and initializes a clean store.

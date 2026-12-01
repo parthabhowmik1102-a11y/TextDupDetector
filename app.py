@@ -6,12 +6,15 @@ from flask import Flask, Response, flash, redirect, render_template, request, ur
 
 from core import (
     STATUSES, csv_report, duplicate_ids, import_csv_text, import_json_text,
-    load_demo_entries, load_entries, log_action, markdown_report, save_entries,
-    save_import_log, search_entries, summary, text_report, validate_entry,
+    analyse_text, load_analyses, load_demo_entries, load_entries, log_action,
+    markdown_report, save_analyses, save_entries, save_import_log,
+    search_entries, summary, text_report, validate_entry,
 )
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "local-development-key-change-before-sharing")
+app.config["MAX_CONTENT_LENGTH"] = 1_100_000
+MAX_ANALYSIS_CHARS = 250_000
 
 
 def safe_entries() -> list[dict]:
@@ -25,6 +28,9 @@ def safe_entries() -> list[dict]:
 @app.get("/")
 def index():
     all_entries = safe_entries()
+    section = request.args.get("section", "dashboard")
+    if section not in {"dashboard", "workbench", "completed"}:
+        section = "dashboard"
     query = request.args.get("q", "").strip()
     category = request.args.get("category", "").strip()
     status = request.args.get("status", "").strip()
@@ -35,11 +41,74 @@ def index():
         entry["duplicate"] = entry.get("id") in duplicate_ids_set
     warnings = summary(all_entries)["warnings"]
     categories = sorted({entry.get("category", "General") for entry in all_entries}, key=str.casefold)
+    analyses = sorted(load_analyses(), key=lambda item: item.get("created_at", ""), reverse=True)
+    analysis_result = next((item for item in analyses if item.get("id") == request.args.get("analysis_id")), None)
+    analysis_stats = {
+        "total": len(analyses),
+        "with_repeats": sum(bool(item.get("repeated_word_count") or item.get("repeated_sentence_count")) for item in analyses),
+        "word_repeats": sum(item.get("word_extra_repetitions", 0) for item in analyses),
+        "sentence_repeats": sum(item.get("sentence_extra_repetitions", 0) for item in analyses),
+    }
     return render_template(
         "index.html", entries=visible, stats=summary(all_entries), categories=categories,
-        statuses=STATUSES, warnings=warnings,
+        statuses=STATUSES, warnings=warnings, section=section, analyses=analyses,
+        recent_analyses=analyses[:5], analysis_result=analysis_result, analysis_stats=analysis_stats,
         filters={"q": query, "category": category, "status": status, "duplicates": duplicates_only},
     )
+
+
+@app.post("/analyze")
+def analyze():
+    upload = request.files.get("text_file")
+    title = request.form.get("title", "").strip()
+    if upload and upload.filename:
+        if not upload.filename.lower().endswith(".txt"):
+            flash("Upload a plain text .txt file.", "error")
+            return redirect(url_for("index", section="workbench"))
+        try:
+            text = upload.stream.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("The file must be saved as UTF-8 text.", "error")
+            return redirect(url_for("index", section="workbench"))
+        if not title:
+            title = upload.filename.rsplit("\\", 1)[-1].rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    else:
+        text = request.form.get("text", "")
+    if not text.strip():
+        flash("Paste text or choose a .txt file before analyzing.", "error")
+        return redirect(url_for("index", section="workbench"))
+    if len(text) > MAX_ANALYSIS_CHARS:
+        flash(f"Text must be {MAX_ANALYSIS_CHARS:,} characters or fewer.", "error")
+        return redirect(url_for("index", section="workbench"))
+    result = analyse_text(text, title or "Text analysis")
+    try:
+        history = load_analyses()
+        history.insert(0, result)
+        save_analyses(history)
+        log_action("ANALYZE TEXT", f"{result['title']} ({result['word_count']} words)")
+    except (OSError, ValueError) as error:
+        flash(f"Could not save the analysis: {error}", "error")
+        return redirect(url_for("index", section="workbench"))
+    return redirect(url_for("index", section="workbench", analysis_id=result["id"]))
+
+
+@app.post("/analyses/<analysis_id>/delete")
+def delete_analysis(analysis_id: str):
+    history = load_analyses()
+    remaining = [item for item in history if item.get("id") != analysis_id]
+    if len(remaining) == len(history):
+        flash("Analysis not found.", "error")
+    else:
+        save_analyses(remaining)
+        log_action("DELETE ANALYSIS", analysis_id)
+        flash("Analysis removed from the completed list.", "success")
+    return redirect(url_for("index", section="completed"))
+
+
+@app.errorhandler(413)
+def upload_too_large(_error):
+    flash("The upload is too large. Use a .txt file with no more than 250,000 characters.", "error")
+    return redirect(url_for("index", section="workbench"))
 
 
 @app.post("/entries")
@@ -94,6 +163,18 @@ def delete_entry(entry_id: str):
         except OSError as error:
             flash(f"Could not delete the entry: {error}", "error")
     return redirect(url_for("index"))
+
+
+@app.get("/entries/<entry_id>/report")
+def entry_report(entry_id: str):
+    entries = load_entries()
+    entry = next((item for item in entries if item.get("id") == entry_id), None)
+    if entry is None:
+        flash("Reference record not found.", "error")
+        return redirect(url_for("index", section="dashboard"))
+    matches = [item for item in entries if item.get("id") != entry_id and item.get("text") == entry.get("text")]
+    warnings = [item for item in summary(entries)["warnings"] if item.get("id") == entry_id]
+    return render_template("entry_report.html", entry=entry, matches=matches, warnings=warnings)
 
 
 @app.post("/import")
